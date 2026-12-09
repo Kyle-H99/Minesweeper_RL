@@ -22,7 +22,7 @@ class Cell:
 
     def hide(self) -> None:
         if not self.revealed:
-            raise Exception("reveal called on revealed cell", self)
+            raise Exception("hide called on hidden cell", self)
 
         self.revealed = False
 

@@ -2,48 +2,70 @@ import numpy as np
 from .Cell import Cell
 
 class MinesweeperBoard:
+    """
+    - 2 ways to create - randomly or from a given 2d grid
+    """
 
-    def __init__(self, rows:int, cols:int, mines: int, seed:int | None) -> None:
+    def __init__(self) -> None:
 
-        self.rows: int = rows
-        self.cols:int = cols
-        self.mines:int = mines
-        self.seed:int | None = seed
+        self.rows: int
+        self.cols:int
+        self.bombs:int
+        self.seed:int | None
 
         # the board objects, all arrays hold Cells
-        self.bombs: np.ndarray = self._makeBombs(num=mines)
-        self.safeCells: np.ndarray = self._makeSafeCells(num=rows * cols - mines)
-        self.theBoard: np.ndarray = self._makeGrid(bombs=self.bombs, safeCells=self.safeCells, rows=rows, cols=cols)
-        self._assignNumbersToCells()
+        self.bombArray: np.ndarray
+        self.safeCellsArray: np.ndarray
+        self.theBoard: np.ndarray
 
         # properties for gameplay
-        self.remainingSafeCells:int = len(self.safeCells)
+        self.remainingSafeCells:int
 
 
 # creation methods
-    def _makeBombs(self, num:int) -> np.ndarray:
-        return np.array([Cell(isBomb=True) for _ in range(num)])
 
-    def _makeSafeCells(self, num:int) -> np.ndarray:
-        return np.array([Cell(isBomb=False) for _ in range(num)])
-
-    def _makeGrid(self, bombs: np.ndarray, safeCells:np.ndarray, rows:int, cols:int) -> np.ndarray:
+    def makeGridRandom(self, rows:int, cols:int, bombs: int, seed:int | None) -> None:
         """
-        - combine all bombs and non-bombs
-        - reshape into 2d array
-        - randomly shuffle array with seed
-        - return grid
+        - sets all self.* properties
+        - equivalent to a board reset
         """
-        flatGrid: np.ndarray = np.concatenate([bombs, safeCells])
+        bombArray: np.ndarray = np.array([Cell(isBomb=True) for _ in range(bombs)])
+        safeCellsArray: np.ndarray = np.array([Cell(isBomb=False) for _ in range((rows*cols)-bombs)])
+        flatGrid: np.ndarray = np.concatenate([bombArray, safeCellsArray])
 
-        rng = np.random.default_rng(seed=self.seed)
+        rng = np.random.default_rng(seed=seed)
         rng.shuffle(flatGrid)
 
-        # cheeky method for assigning coords
-        for i, cell in enumerate(flatGrid):
-            cell.setCoords(*divmod(i, cols))
+        grid2D:np.ndarray = flatGrid.reshape(rows, cols)
 
-        return flatGrid.reshape(rows, cols)
+        self._assignCellCoordinates(grid2D)
+        self._assignProperties(rows, cols, seed, bombArray, safeCellsArray, grid2D)
+        self._assignNumbersToCells()
+
+    def makeGridFromSpecification(self, spec:list[list[str]]) -> None:
+
+        grid2D:np.ndarray = np.empty(np.shape(spec), dtype=object)
+        bombArray:list[Cell] = []
+        safeCellsArray:list[Cell] = []
+
+        # fill grid
+        for row in range(grid2D.shape[0]):
+            for col in range(grid2D.shape[1]):
+
+                if spec[row][col] == "B":
+                    cell:Cell = Cell(isBomb=True)
+                    grid2D[row][col] = cell
+                    bombArray.append(cell)
+                else:
+                    cell:Cell = Cell(isBomb=False)
+                    safeCellsArray.append(cell)
+                    grid2D[row][col] = cell
+
+        
+        self._assignCellCoordinates(grid2D)
+        self._assignProperties(grid2D.shape[0], grid2D.shape[1], None, np.array(bombArray), np.array(safeCellsArray), grid2D)
+        self._assignNumbersToCells()
+
     
     def _calcAdjacentBombs(self, cell:Cell) -> None:
         """
@@ -62,6 +84,24 @@ class MinesweeperBoard:
         for i in self.theBoard.flatten():
             self._calcAdjacentBombs(i)
 
+    def _assignProperties(self, rows:int, cols:int, seed:int | None, bombArray: np.ndarray, safeCells:np.ndarray, theBoard:np.ndarray) -> None:
+
+        # set all properties
+        self.rows = rows
+        self.cols = cols
+        self.seed = seed
+
+        self.bombArray = bombArray
+        self.safeCellsArray = safeCells
+        self.theBoard = theBoard
+        self.remainingSafeCells = len(self.safeCellsArray)
+        self.bombs = len(self.bombArray)
+    
+    def _assignCellCoordinates(self, grid2D: np.ndarray) -> None:
+
+        for i, cell in enumerate(grid2D.flatten()):
+            cell.setCoords(*divmod(i, grid2D.shape[1]))
+
 
 # getters
 
@@ -71,7 +111,7 @@ class MinesweeperBoard:
         returns bool for board being finished
         """
         return (
-            any(cell.revealed for cell in self.bombs)  # a bomb was revealed (loss)
+            any(cell.revealed for cell in self.bombArray)  # a bomb was revealed (loss)
             or self.remainingSafeCells == 0            # all safe cells revealed (win)
         )
         
@@ -140,7 +180,7 @@ class MinesweeperBoard:
         """
         longestCascade: list[Cell] = []
 
-        for cell in self.safeCells.flatten():
+        for cell in self.safeCellsArray.flatten():
             if cell.adjacentBombs == 0:
                 cells: list[Cell] = self.cascade(cell, reveal=False)
                 if len(cells) > len(longestCascade):
@@ -156,7 +196,7 @@ class MinesweeperBoard:
         - channels 0-8 represent channels for cells of that number
         - channel 9 is unknown cells
         - see scrap notebook for how this works. Used claude to help
-        - Note: this will be called after an action is taken and the game is deemed not finished, so we should never encode bombs.
+        - Note: this will be called after an action is taken and the game is deemed not finished, so we should never encode bombs. Revised: for the gym env, i think we'll need to return an encoded grid after any action, so i think this is false. add some tests
         """
 
         board: np.ndarray = np.array(self.getCurrentBoard(trueVals=False))
@@ -170,7 +210,6 @@ class MinesweeperBoard:
 
 
 # setters
-
 
     def revealCell(self, row:int, col:int) -> None:
         """
@@ -201,7 +240,7 @@ class MinesweeperBoard:
         cells: list[Cell] = self._cascadeHelper(cell, reveal)
 
         # reset visits
-        for cell in self.safeCells.flatten():
+        for cell in self.safeCellsArray.flatten():
             cell.visited = False
 
         return cells
@@ -231,3 +270,8 @@ class MinesweeperBoard:
 
         return thisCascade
 
+    def hideAllCells(self) -> None:
+
+        for cell in self.theBoard.flatten():
+            if cell.revealed:
+                cell.hide()

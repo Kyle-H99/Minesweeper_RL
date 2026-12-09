@@ -1,0 +1,53 @@
+import gymnasium as gymAI
+from gymnasium.utils.env_checker import check_env
+from classes.Board import MinesweeperBoard
+import numpy as np
+
+CHANNELS: int = 10
+"""
+this will be implemented after we create our board object. it will wrap it.
+
+observation space 
+    - the shape is the shape of the input to the CNN. channels x rows x cols
+    - each channel is a one-hot encoding. 1 channel for revealed vs unrevealed, 9 more for cell value = 0 - 9
+    - action space is an int from M to N. need to convert to a coordinate with divmod()
+"""
+
+class Env(gymAI.Env):
+    def __init__(self, board:MinesweeperBoard) -> None:
+        super().__init__
+
+        self.board: MinesweeperBoard = board
+
+        # spaces
+        self.action_space = gymAI.spaces.Discrete(self.board.rows * self.board.cols)
+
+        self.observation_space = gymAI.spaces.Box(
+            low=0.0, high=1.0,
+            shape=(10, self.board.rows, self.board.cols),
+            dtype=np.float32,
+        )
+
+    def step(self, action: int):
+        # TODO: finish
+
+        # action is an int, take the divmod to get coordinate to reveal
+        toReveal:tuple[int, int] = divmod(action, self.board.cols)
+        self.board.revealCell(*toReveal)
+
+        observed = self.board.getEncoding()
+
+        raise NotImplemented
+
+
+if __name__ == "__main__":
+        
+    board:MinesweeperBoard = MinesweeperBoard()
+    board.makeGridRandom(rows=10, cols=15, bombs=20, seed=None)
+    env = Env(board)
+
+    try:
+        check_env(env)
+        print("Environment passes all checks!")
+    except Exception as e:
+        print(f"Environment has issues: {e}")
