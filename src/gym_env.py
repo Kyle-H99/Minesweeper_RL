@@ -2,8 +2,8 @@ import gymnasium as gymAI
 from gymnasium.utils.env_checker import check_env
 from classes.Board import MinesweeperBoard
 import numpy as np
+from typing import Any
 
-CHANNELS: int = 10
 """
 this will be implemented after we create our board object. it will wrap it.
 
@@ -28,16 +28,27 @@ class Env(gymAI.Env):
             dtype=np.float32,
         )
 
-    def step(self, action: int):
-        # TODO: finish
+    def step(self, action: int) -> tuple[np.ndarray, int, bool, bool, dict[str, Any]]:
+        """
+        - finished is true if board is successfully cleared or mine hit
+        TODO: account for infinite steps? need to truncate?
+        TODO: how to prevent choosing cells already revealed?
+        """
 
-        # action is an int, take the divmod to get coordinate to reveal
+        # convert action to a coordinate
         toReveal:tuple[int, int] = divmod(action, self.board.cols)
-        self.board.revealCell(*toReveal)
 
-        observed = self.board.getEncoding()
+        # take action and get reward
+        reward:int = self.board.revealCell(*toReveal)
 
-        raise NotImplemented
+        # get encoding
+        encoding:np.ndarray = self.board.getEncoding()
+
+        truncated:bool = False
+
+        terminated = self.board.isFinished()
+
+        return encoding, reward, terminated, truncated, {}
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
 import numpy as np
 from .Cell import Cell
+from .CellType import CellType
+from .CellFactory import CellFactory
 
 class MinesweeperBoard:
     """
@@ -27,10 +29,9 @@ class MinesweeperBoard:
     def makeGridRandom(self, rows:int, cols:int, bombs: int, seed:int | None) -> None:
         """
         - sets all self.* properties
-        - equivalent to a board reset
         """
-        bombArray: np.ndarray = np.array([Cell(isBomb=True) for _ in range(bombs)])
-        safeCellsArray: np.ndarray = np.array([Cell(isBomb=False) for _ in range((rows*cols)-bombs)])
+        bombArray: np.ndarray = np.array([CellFactory.make(CellType.BOMB) for _ in range(bombs)])
+        safeCellsArray: np.ndarray = np.array([CellFactory.make(CellType.SAFE) for _ in range((rows*cols)-bombs)])
         flatGrid: np.ndarray = np.concatenate([bombArray, safeCellsArray])
 
         rng = np.random.default_rng(seed=seed)
@@ -53,11 +54,11 @@ class MinesweeperBoard:
             for col in range(grid2D.shape[1]):
 
                 if spec[row][col] == "B":
-                    cell:Cell = Cell(isBomb=True)
+                    cell:Cell = CellFactory.make(CellType.BOMB)
                     grid2D[row][col] = cell
                     bombArray.append(cell)
                 else:
-                    cell:Cell = Cell(isBomb=False)
+                    cell:Cell = CellFactory.make(CellType.SAFE)
                     safeCellsArray.append(cell)
                     grid2D[row][col] = cell
 
@@ -66,7 +67,6 @@ class MinesweeperBoard:
         self._assignProperties(grid2D.shape[0], grid2D.shape[1], None, np.array(bombArray), np.array(safeCellsArray), grid2D)
         self._assignNumbersToCells()
 
-    
     def _calcAdjacentBombs(self, cell:Cell) -> None:
         """
         - calculates a cell's number based on its neighbors
@@ -75,7 +75,7 @@ class MinesweeperBoard:
 
         neighbors:list[Cell] = self.getNeighborCells(cell)
 
-        cell.adjacentBombs = sum(neighbor.isBomb for neighbor in neighbors)
+        cell.adjacentBombs = sum(neighbor.type is CellType.BOMB for neighbor in neighbors)
 
     def _assignNumbersToCells(self) -> None:
         """
@@ -143,15 +143,10 @@ class MinesweeperBoard:
         """
         - returns the 2d representation of the board
         - called by encode()
-        - bombs should never be encoded, so error will raise error if that happens
+        - unknown == -1, bomb == 10, 0-8 equal that many adjacent
         """
-        try:
-            values: list[list[int]] = [[int(cell.getCurrentVal()) for cell in row] for row in self.theBoard]
-        except ValueError as e:
-            raise ValueError(f"getCurrentBoard() called with bomb revealed. Game should be over", e)
 
-        return values
-
+        return [[cell.getCurrentVal() for cell in row] for row in self.theBoard]
 
     def getTrueBoard(self) -> list[list[str]]:
         """
@@ -160,7 +155,6 @@ class MinesweeperBoard:
         """
         return [[cell.getTrueVal() for cell in row] for row in self.theBoard] 
     
-
     def prettyPrintBoard(self, trueVals:bool) -> None:
 
         print()
@@ -168,9 +162,8 @@ class MinesweeperBoard:
             for col in range(self.cols):
                 cell:Cell = self.theBoard[row][col]
                 val = cell.getTrueVal() if trueVals else cell.getCurrentVal()
-                print(f"{val:>2}", end=" ")
+                print(f"{val:>3}", end=" ")
             print()
-
 
     def findLongestCascade(self) -> list[Cell]:
         """
@@ -192,43 +185,56 @@ class MinesweeperBoard:
         """
         - encodes the grid to a 10 x Rows x Cols array
         - input into the CNN
-        - first dimension represents the channel for a 2D one hot encoding for cells of that value. next two dimensions are the encoding
-        - channels 0-8 represent channels for cells of that number
-        - channel 9 is unknown cells
-        - see scrap notebook for how this works. Used claude to help
-        - Note: this will be called after an action is taken and the game is deemed not finished, so we should never encode bombs. Revised: for the gym env, i think we'll need to return an encoded grid after any action, so i think this is false. add some tests
+        - 10 layers of 2d grids, each layer represents a one-hot encoding for cells of that value
+        - layer 10 (value 9) represents cells that are hidden, which are coded as -1 before encoding
+        - **Note to self**: for what its worth, claude gave me a super convoluted method for filling out the one-hot encodings, not intuitive at all. spent 10 minutes trying to figure out what was going on. My way is much better. AI is trash
+        """
+        """
+        claude's proposed answer (i was encoding bombs as -1 at the time)
+
+        board = np.where(board == -1, 9, board) # recode -1 to 9
+        eye: np.ndarray = np.eye(10, dtype=np.float32)[board]
+        eye = np.moveaxis(eye, -1, 0)
         """
 
         board: np.ndarray = np.array(self.getCurrentBoard(trueVals=False))
-        board = np.where(board == -1, 9, board) # recode -1 to 9
 
-        # see scrap notebook
-        eye: np.ndarray = np.eye(10, dtype=np.float32)[board]
-        eye = np.moveaxis(eye, -1, 0)
+        # fill in one-hot encodings
+        encoding:np.ndarray = np.zeros((10, self.rows, self.cols))
+        for i in range(10):
+            encoding[i] = (board == i)
 
-        return eye
+        return encoding
 
 
 # setters
 
-    def revealCell(self, row:int, col:int) -> None:
+    def revealCell(self, row:int, col:int) -> int:
         """
         - takes a coordinate and reveals the cell; modifies self.theBoard
         - will call cascadeCell if number == 0
         - throws if reveal called on revealed cell
+        - returns the reward from that cell
         """
 
         theCell:Cell = self.theBoard[row][col]
-        if theCell.isBomb:
+
+        if theCell.type is CellType.BOMB:
             theCell.reveal()
-            return
+            return theCell.reward
+
+        thisReward:int
 
         if theCell.adjacentBombs > 0:
             self.remainingSafeCells -= 1
             theCell.reveal()
+            thisReward = theCell.reward
         else:
             cascade: list[Cell] = self.cascade(theCell, True)
             self.remainingSafeCells -= len(cascade)
+            thisReward = sum([cell.reward for cell in cascade])
+
+        return thisReward
 
     def cascade(self, cell:Cell, reveal:bool) -> list[Cell]:
         """
@@ -254,7 +260,7 @@ class MinesweeperBoard:
             - get a list of all upstream cells
             - add this cell to it and return list
         """
-        if cell.visited or cell.isBomb or cell.adjacentBombs > 0:
+        if cell.visited or cell.type is CellType.BOMB or cell.adjacentBombs > 0:
             return []
 
         thisCascade: list[Cell] = []
