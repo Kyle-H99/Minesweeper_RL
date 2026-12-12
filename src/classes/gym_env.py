@@ -1,6 +1,5 @@
 import gymnasium as gymAI
-from gymnasium.utils.env_checker import check_env
-from classes.Board import MinesweeperBoard
+from .Board import MinesweeperBoard
 import numpy as np
 from typing import Any
 
@@ -60,18 +59,4 @@ class Env(gymAI.Env):
 
         return self.board.getEncoding(), {}
 
-    
 
-
-
-if __name__ == "__main__":
-        
-    board:MinesweeperBoard = MinesweeperBoard()
-    board.makeGridRandom(rows=10, cols=15, bombs=20, seed=None)
-    env = Env(board)
-
-    try:
-        check_env(env)
-        print("Environment passes all checks!")
-    except Exception as e:
-        print(f"Environment has issues: {e}")
