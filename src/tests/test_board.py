@@ -121,7 +121,7 @@ class TestBoard(unittest.TestCase):
 
     def test_longestCascade(self):
 
-        cascade: list[SafeCell] = self.fixedBoard.findLongestCascade()
+        cascade: list[SafeCell] = self.fixedBoard.getLongestCascade()
         cells: list[Cell] = []
 
         cells.extend([self.fixedBoard.theBoard[row][col] for row in range(0,2) for col in range(4,8)])
@@ -196,6 +196,26 @@ class TestBoard(unittest.TestCase):
         should be all -1s
         """
         self.fixedBoard.prettyPrintBoard(False)
+
+
+    def test_revealRevealedSafe(self):
+
+        reward:int = self.fixedBoard.reveal(0,0)
+        self.assertEqual(reward, 1)
+
+        # reveal again
+        reward:int = self.fixedBoard.reveal(0,0)
+        self.assertEqual(reward, -1)
+
+    def test_revealRevealedBomb(self):
+
+        reward:int = self.fixedBoard.reveal(0,1)
+        self.assertEqual(reward, -100)
+
+        # reveal again
+        reward:int = self.fixedBoard.reveal(0,1)
+        self.assertEqual(reward, -1)
+
 
 
     

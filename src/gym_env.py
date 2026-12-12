@@ -32,7 +32,6 @@ class Env(gymAI.Env):
         """
         - finished is true if board is successfully cleared or mine hit
         - TODO: account for infinite steps? 
-        - TODO: how to prevent choosing cells already revealed? give a negative reward for choosing a revealed cell?
         """
 
         # convert action to a coordinate
@@ -44,13 +43,17 @@ class Env(gymAI.Env):
         # get encoding
         encoding:np.ndarray = self.board.getEncoding()
 
+        # finished flags
         truncated:bool = False
-
-        terminated = self.board.isFinished()
+        terminated:bool = self.board.isFinished()
 
         return encoding, reward, terminated, truncated, {}
 
     def reset(self, *, seed:int | None = None, options:dict[str, Any] | None = None) -> tuple[np.ndarray, dict[str, Any]]:
+        """
+        - if seed, creates a new board and shuffles according to that seed
+        - if seed is None, creates a new random board layout
+        """
 
         super().reset(seed=seed)
         self.board.makeGridRandom(self.board.rows, self.board.cols, self.board.bombs, seed=seed)

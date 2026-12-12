@@ -30,7 +30,7 @@ class MinesweeperBoard:
 
     def makeGridRandom(self, rows:int, cols:int, bombs: int, seed:int | None) -> None:
         """
-        - sets all self.* properties
+        - sets all self properties
         """
         bombArray: np.ndarray = np.array([CellFactory.make(CellType.BOMB) for _ in range(bombs)])
         safeCellsArray: np.ndarray = np.array([CellFactory.make(CellType.SAFE) for _ in range((rows*cols)-bombs)])
@@ -107,11 +107,12 @@ class MinesweeperBoard:
 
 
 # getters
-
+    # a lot of these can be private
     
     def isFinished(self) -> bool:
         """
-        returns bool for board being finished
+        True if any bomb is revealed, or all safe cells are revealed
+        False otherwise
         """
         return (
             any(cell.revealed for cell in self.bombArray)  # a bomb was revealed (loss)
@@ -169,7 +170,7 @@ class MinesweeperBoard:
                 print(f"{val:>3}", end=" ")
             print()
 
-    def findLongestCascade(self) -> list[SafeCell]:
+    def getLongestCascade(self) -> list[SafeCell]:
         """
         - finds a longest cascade, doesn't break ties
         - used for first turn so as to reduce initial guessing
@@ -192,6 +193,7 @@ class MinesweeperBoard:
         - input into the CNN
         - 10 layers of 2d grids, each layer represents a one-hot encoding for cells of that value
         - layer 10 (value 9) represents cells that are hidden, which are coded as -1 before encoding
+        - bombs do not have their own layer
         - **Note to self**: for what its worth, claude gave me a super convoluted method for filling out the one-hot encodings, not intuitive at all. spent 10 minutes trying to figure out what was going on. My way is much better. AI is trash
         """
         """
@@ -220,10 +222,11 @@ class MinesweeperBoard:
 
     def reveal(self, row:int, col:int) -> int:
         """
-        - if cell is revealed, return -1 as a punishment 
-        - first, handle non-cascades, then handle cascades
-        - takes a coordinate and reveals the cell;
+        - if cell is already revealed, return -1 as a punishment 
+        - handles non-cascades separately from cascades
+        - takes a coordinate and reveals the cell
         - decrements remaining cells
+        - returns reward for clearing cell, hitting mine, or total if cascade
         """
 
         theCell:Cell = self.theBoard[row][col]
@@ -303,8 +306,3 @@ class MinesweeperBoard:
 
         return thisCascade
 
-    def hideAllCells(self) -> None:
-
-        for cell in np.array(self.theBoard).flatten():
-            if cell.revealed:
-                cell.hide()
