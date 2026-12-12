@@ -37,7 +37,7 @@ class TestEncoding(unittest.TestCase):
 
     def test_revealOne(self):
 
-        self.fixedBoard.revealCell(0,0)
+        self.fixedBoard.reveal(0,0)
 
         encoding = self.fixedBoard.getEncoding()
 
@@ -48,7 +48,7 @@ class TestEncoding(unittest.TestCase):
 
     def test_cascade(self):
 
-        self.fixedBoard.revealCell(6,0)
+        self.fixedBoard.reveal(6,0)
         encoding = self.fixedBoard.getEncoding()
 
         compare = np.zeros(self.boardDimension)
@@ -71,7 +71,7 @@ class TestEncoding(unittest.TestCase):
         self.assertTrue(np.array_equal(encoding[9], compare))
 
         # reveal bomb
-        self.fixedBoard.revealCell(0,1)
+        self.fixedBoard.reveal(0,1)
 
         # make sure cell is revealed, and no other layer changed
         compare[0][1] = 0
@@ -95,7 +95,7 @@ class TestEncoding(unittest.TestCase):
         board.prettyPrintBoard(True)
 
         for i in board.safeCellsArray:
-            i.reveal()
+            i.revealCell()
 
         encoding = board.getEncoding()
 

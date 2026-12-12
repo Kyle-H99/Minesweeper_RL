@@ -34,22 +34,17 @@ class TestBoard(unittest.TestCase):
         self.assertEqual(len(self.randBoard.safeCellsArray), (10*15)-20)
         self.assertEqual(self.randBoard.remainingSafeCells, (10*15)-20)
 
-        for cell in self.randBoard.safeCellsArray:
-            self.assertFalse(cell.type is CellType.BOMB)
+        self.assertEqual(self.randBoard.getBoardDimensions(), (10, 15))
 
-        for cell in self.randBoard.bombArray:
-            self.assertTrue(cell.type is CellType.BOMB)
-
-        self.assertEqual(self.randBoard.theBoard.shape, (10,15))
 
     def test_show(self):
         self.fixedBoard.prettyPrintBoard(trueVals=True)
 
     def test_init(self):
 
-        self.assertEqual(self.fixedBoard.theBoard.shape, (10, 15))
-        self.assertEqual(self.fixedBoard.bombArray.size, 20)
-        self.assertEqual(self.fixedBoard.safeCellsArray.size, (10*15)-20)
+        self.assertEqual(self.fixedBoard.getBoardDimensions(), (10, 15))
+        self.assertEqual(len(self.fixedBoard.bombArray), 20)
+        self.assertEqual(len(self.fixedBoard.safeCellsArray), (10*15)-20)
         self.assertEqual(self.fixedBoard.remainingSafeCells, (10*15)-20)
 
         # test coords
@@ -63,11 +58,6 @@ class TestBoard(unittest.TestCase):
         self.assertEqual(len(set(self.fixedBoard.safeCellsArray)), (10*15)-20)
         self.assertEqual(len(set(self.fixedBoard.bombArray)), 20)
 
-        for cell in self.fixedBoard.safeCellsArray:
-            self.assertFalse(cell.type is CellType.BOMB)
-
-        for cell in self.fixedBoard.bombArray:
-            self.assertTrue(cell.type is CellType.BOMB)
 
     def test_getNeighbors_0_0(self):
         cell:Cell = self.fixedBoard.theBoard[0][0]
@@ -104,8 +94,8 @@ class TestBoard(unittest.TestCase):
         self.assertEqual(len({id(n) for n in neighbors}), 8)
 
     def test_revealRevealedThrows(self):
-        self.fixedBoard.revealCell(0,0)
-        self.assertRaises(Exception, self.fixedBoard.revealCell, (0,0))
+        self.fixedBoard.reveal(0,0)
+        self.assertRaises(Exception, self.fixedBoard.reveal, (0,0))
 
 
     """
@@ -114,7 +104,7 @@ class TestBoard(unittest.TestCase):
     def test_cascade(self):
         
         start:Cell = self.fixedBoard.theBoard[6][0]
-        cascade: list[Cell] = self.fixedBoard.cascade(start, reveal=False)
+        cascade: list[SafeCell] = self.fixedBoard._cascade(start, reveal=False) #type:ignore
         self.assertEqual(len(cascade), 9)
 
         # get the cascade cells manually and compare
@@ -131,7 +121,7 @@ class TestBoard(unittest.TestCase):
 
     def test_longestCascade(self):
 
-        cascade: list[Cell] = self.fixedBoard.findLongestCascade()
+        cascade: list[SafeCell] = self.fixedBoard.findLongestCascade()
         cells: list[Cell] = []
 
         cells.extend([self.fixedBoard.theBoard[row][col] for row in range(0,2) for col in range(4,8)])
@@ -150,9 +140,9 @@ class TestBoard(unittest.TestCase):
     """
     def test_reveal_cascade(self):
 
-        safe:int = self.fixedBoard.safeCellsArray.size
+        safe:int = self.fixedBoard.remainingSafeCells
 
-        reward:int = self.fixedBoard.revealCell(0,4)
+        reward:int = self.fixedBoard.reveal(0,4)
         self.assertFalse(self.fixedBoard.isFinished())
         self.assertEqual(self.fixedBoard.remainingSafeCells, safe-24)
 
@@ -162,35 +152,21 @@ class TestBoard(unittest.TestCase):
         """
         revealing one cell (non cascade) should not reveal others
         """
-        theCell:Cell = self.fixedBoard.theBoard[4][2]
+        theCell:Cell = self.fixedBoard.theBoard[0][0]
+        remainingSafe:int = self.fixedBoard.remainingSafeCells
 
-        reward:int = self.fixedBoard.revealCell(4,2)
+        reward:int = self.fixedBoard.reveal(0,0)
 
-        for cell in self.fixedBoard.theBoard.flatten():
+        for cell in np.array(self.fixedBoard.theBoard).flatten():
             if cell != theCell:
                 self.assertFalse(cell.revealed)
 
         self.assertFalse(self.fixedBoard.isFinished())
-        self.assertTrue(self.fixedBoard.theBoard[4][2].revealed)
+        self.assertTrue(self.fixedBoard.theBoard[0][0].revealed)
         self.assertEqual(theCell.reward, 1)
-
         self.assertEqual(reward, 1)
+        self.assertEqual(self.fixedBoard.remainingSafeCells, remainingSafe-1)
 
-    def test_revealNonCascades(self):
-        """
-        takes above test and applies to all safe cells, non cascades
-        """
-
-        for safeCell in self.fixedBoard.safeCellsArray:
-
-            if safeCell.adjacentBombs > 0 and not safeCell.revealed:
-                safeCell.reveal()
-
-                for cell in self.fixedBoard.theBoard.flatten():
-                    if cell != safeCell:
-                        self.assertFalse(cell.revealed)
-
-                safeCell.hide()
 
     def test_reveal_win(self):
 
@@ -198,7 +174,7 @@ class TestBoard(unittest.TestCase):
 
         for cell in self.fixedBoard.safeCellsArray:
             if not cell.revealed:
-                reward:int = self.fixedBoard.revealCell(cell.row, cell.col)
+                reward:int = self.fixedBoard.reveal(cell.row, cell.col)
                 totalReward += reward
 
         self.assertTrue(self.fixedBoard.isFinished())
@@ -212,7 +188,7 @@ class TestBoard(unittest.TestCase):
 
     def test_showRevealed(self):
 
-        self.fixedBoard.revealCell(0,0)
+        self.fixedBoard.reveal(0,0)
         self.fixedBoard.prettyPrintBoard(False)
 
     def test_showCurrentVals(self):

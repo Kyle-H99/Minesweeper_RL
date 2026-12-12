@@ -1,5 +1,7 @@
-from .Cell import Cell 
+from .SafeCell import SafeCell 
+from .BombCell import BombCell
 from .CellType import CellType
+from .Cell import Cell
 
 class CellFactory:
 
@@ -7,8 +9,8 @@ class CellFactory:
     def make(type:CellType) -> Cell:
         match type:
             case CellType.SAFE:
-                return Cell(type=CellType.SAFE, reward=1)
+                return SafeCell(reward=1)
             case CellType.BOMB:
-                return Cell(type=CellType.BOMB, reward=-100)
+                return BombCell(reward=-100)
             case _:
                 raise Exception("CellType not recognized in CellFactory")

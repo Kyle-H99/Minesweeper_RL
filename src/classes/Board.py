@@ -1,5 +1,7 @@
 import numpy as np
 from .Cell import Cell
+from .SafeCell import SafeCell
+from .BombCell import BombCell
 from .CellType import CellType
 from .CellFactory import CellFactory
 
@@ -16,9 +18,9 @@ class MinesweeperBoard:
         self.seed:int | None
 
         # the board objects, all arrays hold Cells
-        self.bombArray: np.ndarray
-        self.safeCellsArray: np.ndarray
-        self.theBoard: np.ndarray
+        self.bombArray:list[BombCell]
+        self.safeCellsArray:list[SafeCell]
+        self.theBoard: list[list[Cell]]
 
         # properties for gameplay
         self.remainingSafeCells:int
@@ -67,7 +69,7 @@ class MinesweeperBoard:
         self._assignProperties(grid2D.shape[0], grid2D.shape[1], None, np.array(bombArray), np.array(safeCellsArray), grid2D)
         self._assignNumbersToCells()
 
-    def _calcAdjacentBombs(self, cell:Cell) -> None:
+    def _calcAdjacentBombs(self, cell:SafeCell) -> None:
         """
         - calculates a cell's number based on its neighbors
         - updates the cell object
@@ -75,14 +77,15 @@ class MinesweeperBoard:
 
         neighbors:list[Cell] = self.getNeighborCells(cell)
 
-        cell.adjacentBombs = sum(neighbor.type is CellType.BOMB for neighbor in neighbors)
+        cell.adjacentBombs = sum(isinstance(neighbor, BombCell) for neighbor in neighbors)
 
     def _assignNumbersToCells(self) -> None:
         """
         calculates each cell's adjacent bombs
         """
-        for i in self.theBoard.flatten():
-            self._calcAdjacentBombs(i)
+        cell:SafeCell
+        for cell in self.safeCellsArray:
+            self._calcAdjacentBombs(cell)
 
     def _assignProperties(self, rows:int, cols:int, seed:int | None, bombArray: np.ndarray, safeCells:np.ndarray, theBoard:np.ndarray) -> None:
 
@@ -91,9 +94,9 @@ class MinesweeperBoard:
         self.cols = cols
         self.seed = seed
 
-        self.bombArray = bombArray
-        self.safeCellsArray = safeCells
-        self.theBoard = theBoard
+        self.bombArray = bombArray.tolist()
+        self.safeCellsArray = safeCells.tolist()
+        self.theBoard = theBoard.tolist()
         self.remainingSafeCells = len(self.safeCellsArray)
         self.bombs = len(self.bombArray)
     
@@ -135,7 +138,7 @@ class MinesweeperBoard:
         coordsInRange: np.ndarray = (rows >= 0) & (rows < self.rows) & (cols >= 0) & (cols < self.cols)
         filteredCoords:np.ndarray = neighborCoords[coordsInRange]
 
-        neighbors:list[Cell] = [self.theBoard[r,c] for r, c in filteredCoords] #type: ignore
+        neighbors:list[Cell] = [self.theBoard[r][c] for r, c in filteredCoords]
 
         return neighbors
 
@@ -149,6 +152,7 @@ class MinesweeperBoard:
         return [[cell.getCurrentVal() for cell in row] for row in self.theBoard]
 
     def getTrueBoard(self) -> list[list[str]]:
+        raise NotImplementedError
         """
         - Returns board with true values
         - used for testing; make sure board is being generated properly
@@ -165,17 +169,18 @@ class MinesweeperBoard:
                 print(f"{val:>3}", end=" ")
             print()
 
-    def findLongestCascade(self) -> list[Cell]:
+    def findLongestCascade(self) -> list[SafeCell]:
         """
         - finds a longest cascade, doesn't break ties
         - used for first turn so as to reduce initial guessing
         - if no cascade exists, i.e. no 0 cells, list is empty
         """
-        longestCascade: list[Cell] = []
+        longestCascade: list[SafeCell] = []
 
-        for cell in self.safeCellsArray.flatten():
+        cell:SafeCell
+        for cell in self.safeCellsArray:
             if cell.adjacentBombs == 0:
-                cells: list[Cell] = self.cascade(cell, reveal=False)
+                cells: list[SafeCell] = self._cascade(cell, reveal=False)
                 if len(cells) > len(longestCascade):
                     longestCascade = cells
 
@@ -200,77 +205,99 @@ class MinesweeperBoard:
         board: np.ndarray = np.array(self.getCurrentBoard(trueVals=False))
 
         # fill in one-hot encodings
-        encoding:np.ndarray = np.zeros((10, self.rows, self.cols))
+        encoding:np.ndarray = np.zeros((10, self.rows, self.cols), dtype=np.float32)
         for i in range(10):
             encoding[i] = (board == i)
 
         return encoding
 
+    def getBoardDimensions(self) -> tuple[int, int]:
+        return (self.rows, self.cols)
+
+
 
 # setters
 
-    def revealCell(self, row:int, col:int) -> int:
+    def reveal(self, row:int, col:int) -> int:
         """
-        - takes a coordinate and reveals the cell; modifies self.theBoard
-        - will call cascadeCell if number == 0
-        - throws if reveal called on revealed cell
-        - returns the reward from that cell
+        - if cell is revealed, return -1 as a punishment 
+        - first, handle non-cascades, then handle cascades
+        - takes a coordinate and reveals the cell;
+        - decrements remaining cells
         """
 
         theCell:Cell = self.theBoard[row][col]
 
-        if theCell.type is CellType.BOMB:
-            theCell.reveal()
+        if theCell.revealed:
+            return -1
+
+        if isinstance(theCell, BombCell):
+            theCell.revealCell()
+            self.remainingSafeCells -= 1
             return theCell.reward
 
-        thisReward:int
+        assert(isinstance(theCell, SafeCell))
 
         if theCell.adjacentBombs > 0:
+            theCell.revealCell()
             self.remainingSafeCells -= 1
-            theCell.reveal()
-            thisReward = theCell.reward
-        else:
-            cascade: list[Cell] = self.cascade(theCell, True)
-            self.remainingSafeCells -= len(cascade)
-            thisReward = sum([cell.reward for cell in cascade])
+            return theCell.reward
+
+        # cascade
+        cascade:list[SafeCell] = self._cascade(theCell, reveal=True)
+        self.remainingSafeCells -= len(cascade)            
+        thisReward = sum([cell.reward for cell in cascade])
+            
 
         return thisReward
 
-    def cascade(self, cell:Cell, reveal:bool) -> list[Cell]:
+    def _cascade(self, cell:Cell, reveal:bool) -> list[SafeCell]:
         """
         - called on a cell when its number == 0
         - if reveal is True, will reveal the cells
         - returns the list of cells in the cascade
         """
         
-        cells: list[Cell] = self._cascadeHelper(cell, reveal)
+        cells: list[SafeCell] = self._cascadeHelper(cell, reveal)
 
         # reset visits
-        for cell in self.safeCellsArray.flatten():
+        for cell in self.safeCellsArray:
             cell.visited = False
 
         return cells
 
-    def _cascadeHelper(self, cell:Cell, reveal:bool) -> list[Cell]:
+    def _cascadeHelper(self, cell:Cell, reveal:bool) -> list[SafeCell]:
         """
-        base case
-            - cell is visited already, or is not a 0 cell
+        - purpose is to reveal all cells part of a cascade with adj bombs == 0
+
+        base cases
+            - bombs always return []
+            - Now, we know we must be a safe cell. Either we are the first cell called with adjbombs = 0, or a safe cell with adjbombs > 0 from a recursive call
+            - if adjBombs > 0, this recursive branch is over. return []
         recursive case: 
             - mark cell as visited
             - get a list of all upstream cells
             - add this cell to it and return list
         """
-        if cell.visited or cell.type is CellType.BOMB or cell.adjacentBombs > 0:
+        if isinstance(cell, BombCell):
+            return []
+        
+        assert(isinstance(cell, SafeCell))
+
+        if cell.visited or cell.adjacentBombs > 0: # this branch is done. no more upstream cells to collect
             return []
 
-        thisCascade: list[Cell] = []
+        # now we know this cell is part of a cascade
+        # get all cells upstream in the cascade
+        # then add this cell to the cascade and return
+        thisCascade: list[SafeCell] = []
         cell.visited = True
 
         for neighbor in self.getNeighborCells(cell):
             thisCascade.extend(self._cascadeHelper(neighbor, reveal))
 
         if reveal:
-            cell.reveal()
+            cell.revealCell()
 
         thisCascade.append(cell)
 
@@ -278,6 +305,6 @@ class MinesweeperBoard:
 
     def hideAllCells(self) -> None:
 
-        for cell in self.theBoard.flatten():
+        for cell in np.array(self.theBoard).flatten():
             if cell.revealed:
                 cell.hide()
