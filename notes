@@ -81,3 +81,18 @@ if __name__ == "__main__":
     checkpoint = CheckpointCallback(save_freq=50_000, save_path="./checkpoints/", name_prefix="dqn_minesweeper")
     model.learn(total_timesteps=200_000, callback=checkpoint)
     model.save("dqn_minesweeper")
+
+
+
+Argument	What it does
+learning_rate=1e-4	Step size $\alpha$ for the optimizer (Adam, by default)
+buffer_size=100_000	Replay buffer holds the last 100k transitions
+learning_starts=5_000	Take random actions for 5,000 steps to fill the buffer before any learning
+batch_size=64	Each update samples 64 stored transitions and averages the loss
+gamma=0.99	Discount factor $\gamma$ in the TD target
+train_freq=4	Do one gradient update every 4 environment steps
+target_update_interval=1_000	Copy the online weights into the target network every 1,000 steps
+exploration_fraction=0.3	Epsilon decays over the first 30% of training
+exploration_final_eps=0.05	Epsilon bottoms out at 5% random actions
+device="cpu"	Run on the CPU (a network this small gains little from a GPU)
+verbose=1	Print training statistics to the console

@@ -18,11 +18,6 @@ class Env(gymAI.Env):
 
         self.board: MinesweeperBoard = board
 
-        # episode info
-        self.history:list[dict[str, Any]] = [] # stores episode info
-        self._episodeSteps:int = 0
-        self._episodeReward:float = 0
-
         # spaces
         self.action_space = gymAI.spaces.Discrete(self.board.rows * self.board.cols)
 
@@ -50,22 +45,12 @@ class Env(gymAI.Env):
         truncated:bool = False
         terminated:bool = self.board.isFinished()
 
-        # increment episode params
-        self._episodeSteps += 1
-        self._episodeReward += reward
-
-        # add to history
-        if terminated or truncated:
-            self.history.append(
-                {
-                    "steps" : self._episodeSteps,
-                    "reward" : self._episodeReward,
-                    "won" : self.board.isWon(),
-                    "truncated" : truncated
-                }
-            )
-
-        return encoding, reward, terminated, truncated, {}
+        # update info dict
+        info:dict[str, bool] = {
+            "won" : self.board.isWon()
+        }
+``
+        return encoding, reward, terminated, truncated, info
 
     def reset(self, *, seed:int | None = None, options:dict[str, Any] | None = None) -> tuple[np.ndarray, dict[str, Any]]:
         """
@@ -74,10 +59,6 @@ class Env(gymAI.Env):
         - if seed is None, creates a new random board layout
         """
         super().reset(seed=seed)
-
-        # reset episode params
-        self._episodeReward = 0
-        self._episodeSteps = 0
 
         # create new board
         self.board.makeGridRandom(self.board.rows, self.board.cols, self.board.bombs, seed=seed)
