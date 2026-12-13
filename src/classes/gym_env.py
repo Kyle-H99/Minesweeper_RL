@@ -14,9 +14,14 @@ observation space
 
 class Env(gymAI.Env):
     def __init__(self, board:MinesweeperBoard) -> None:
-        super().__init__
+        super().__init__()
 
         self.board: MinesweeperBoard = board
+
+        # episode info
+        self.history:list[dict[str, Any]] = [] # stores episode info
+        self._episodeSteps:int = 0
+        self._episodeReward:float = 0
 
         # spaces
         self.action_space = gymAI.spaces.Discrete(self.board.rows * self.board.cols)
@@ -30,7 +35,6 @@ class Env(gymAI.Env):
     def step(self, action: int) -> tuple[np.ndarray, int, bool, bool, dict[str, Any]]:
         """
         - finished is true if board is successfully cleared or mine hit
-        - TODO: account for infinite steps? 
         """
 
         # convert action to a coordinate
@@ -46,15 +50,36 @@ class Env(gymAI.Env):
         truncated:bool = False
         terminated:bool = self.board.isFinished()
 
+        # increment episode params
+        self._episodeSteps += 1
+        self._episodeReward += reward
+
+        # add to history
+        if terminated or truncated:
+            self.history.append(
+                {
+                    "steps" : self._episodeSteps,
+                    "reward" : self._episodeReward,
+                    "won" : self.board.isWon(),
+                    "truncated" : truncated
+                }
+            )
+
         return encoding, reward, terminated, truncated, {}
 
     def reset(self, *, seed:int | None = None, options:dict[str, Any] | None = None) -> tuple[np.ndarray, dict[str, Any]]:
         """
+        - called at the start of each episode
         - if seed, creates a new board and shuffles according to that seed
         - if seed is None, creates a new random board layout
         """
-
         super().reset(seed=seed)
+
+        # reset episode params
+        self._episodeReward = 0
+        self._episodeSteps = 0
+
+        # create new board
         self.board.makeGridRandom(self.board.rows, self.board.cols, self.board.bombs, seed=seed)
 
         return self.board.getEncoding(), {}

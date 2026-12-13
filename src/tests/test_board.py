@@ -178,7 +178,14 @@ class TestBoard(unittest.TestCase):
                 totalReward += reward
 
         self.assertTrue(self.fixedBoard.isFinished())
+        self.assertTrue(self.fixedBoard.isWon())
         self.assertEqual(totalReward, len(self.fixedBoard.safeCellsArray))
+
+    def test_revealLost(self):
+        self.fixedBoard.reveal(1,13)
+
+        self.assertTrue(self.fixedBoard.isLost())
+
 
     """
     visually inspect that numbers are calculated correctly

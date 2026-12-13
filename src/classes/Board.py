@@ -114,10 +114,17 @@ class MinesweeperBoard:
         True if any bomb is revealed, or all safe cells are revealed
         False otherwise
         """
-        return (
-            any(cell.revealed for cell in self.bombArray)  # a bomb was revealed (loss)
-            or self.remainingSafeCells == 0            # all safe cells revealed (win)
-        )
+        return self.isWon() or self.isLost()
+
+    def isWon(self) -> bool:
+
+        safeCellsCleared:bool = all(cell.revealed for cell in self.safeCellsArray)
+
+        return safeCellsCleared and not self.isLost()
+
+    def isLost(self) -> bool:
+        return any(cell.revealed for cell in self.bombArray)
+
         
     def getNeighborCells(self, cell:Cell) -> list[Cell]:
         """
