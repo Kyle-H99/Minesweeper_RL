@@ -49,7 +49,7 @@ class Env(gymAI.Env):
         info:dict[str, bool] = {
             "won" : self.board.isWon()
         }
-``
+
         return encoding, reward, terminated, truncated, info
 
     def reset(self, *, seed:int | None = None, options:dict[str, Any] | None = None) -> tuple[np.ndarray, dict[str, Any]]:
