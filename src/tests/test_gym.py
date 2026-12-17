@@ -58,6 +58,29 @@ class TestGym(unittest.TestCase):
         self.assertFalse(np.array_equal(compare2, compare))
 
 
+    def test_resetSingle(self):
+
+        spec = [
+            [". ", "B", "."],
+            [". ", ".", "B"],
+            [". ", ".", "."]
+        ]
+
+        theBoard:MinesweeperBoard = MinesweeperBoard()
+        theBoard.makeGridFromSpecification(spec)
+        env:Env = Env(theBoard)
+
+        encoding:np.ndarray = env.reset()[0]
+
+        compare:np.ndarray = np.array([
+            [1, 1, 1],
+            [1, 1, 1],
+            [0, 1, 1]
+        ])
+
+        self.assertTrue(np.array_equal(encoding[9], compare))
+        self.assertTrue(np.array_equal(encoding[0], 1-compare))
+
 
 if __name__ == "__main__":
     unittest.main()

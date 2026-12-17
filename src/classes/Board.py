@@ -181,6 +181,7 @@ class MinesweeperBoard:
     def revealLongestCascade(self) -> list[SafeCell]:
         """
         - finds a longest cascade, doesn't break ties
+        - smallest cascade is of size 1
         - reveals all cells, no rewards given
         - used for first turn so as to reduce initial guessing
         - if no cascade exists, i.e. no 0 cells, list is empty

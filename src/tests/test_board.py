@@ -118,6 +118,25 @@ class TestBoard(unittest.TestCase):
         sumOfRewards:int = sum([cell.reward for cell in cascade])
         self.assertEqual(sumOfRewards, 9)
 
+    def test_cascadeOne(self):
+        """
+        - make sure calling cascade on a singleton cell returns that cell
+        """
+
+        spec = [
+            [". ", "B", "."],
+            [". ", ".", "B"],
+            [". ", ".", "."]
+        ]
+
+        theBoard:MinesweeperBoard = MinesweeperBoard()
+        theBoard.makeGridFromSpecification(spec)
+        theCell:Cell = theBoard.theBoard[2][0]
+
+        cascade:list[SafeCell] = theBoard._cascade(theCell, reveal=False) #type:ignore
+        self.assertEqual(len(cascade), 1)
+        self.assertEqual(cascade[0], theCell)
+
 
     def test_longestCascade(self):
 
@@ -149,6 +168,26 @@ class TestBoard(unittest.TestCase):
         self.assertEqual(self.fixedBoard.remainingSafeCells, safe-24)
 
         self.assertEqual(reward, 23.5) # inital was a guess
+
+    def test_revealCascadeSingle(self):
+        """
+        - revealing longest cascade should reveal one cell if longest is == 1 in length
+        """
+
+        spec = [
+            [".", "B", "."],
+            [".", ".", "B"],
+            [".", ".", "."]
+        ]
+
+        theBoard:MinesweeperBoard = MinesweeperBoard()
+        theBoard.makeGridFromSpecification(spec)
+        theBoard.prettyPrintBoard(True)
+
+        theBoard.revealLongestCascade()
+
+        self.assertTrue(theBoard.theBoard[2][0].revealed)
+        theBoard.prettyPrintBoard(False)
 
 
     def test_revealOne(self):
