@@ -134,6 +134,32 @@ class TestEncoding(unittest.TestCase):
         hidden[2][2] = 1
         self.assertTrue(np.array_equal(encoding[9], hidden))
 
+    def test_revealCascade(self):
+        smallSpec = [
+            ["B", ".", ".", "."],
+            [".", ".", ".", "."],
+            [".", ".", ".", "B"],
+            [".", ".", ".", "."],
+        ]
+
+        board:MinesweeperBoard = MinesweeperBoard()
+        board.makeGridFromSpecification(smallSpec)
+        board.prettyPrintBoard(True)
+
+        board.revealLongestCascade()
+
+        encoding:np.ndarray = board.getEncoding()
+
+        compare:np.ndarray = np.array([
+            [0,0,0,0],
+            [0,0,0,0],
+            [1,1,0,0],
+            [1,1,0,0]
+        ])
+
+        self.assertTrue(np.array_equal(encoding[0], compare))
+        self.assertTrue(np.array_equal(encoding[9], 1-compare))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,7 +3,7 @@ from abc import ABC, abstractmethod
 class Cell(ABC):
     def __init__(self, reward:int) -> None:
 
-        self.reward:int = reward
+        self.reward:int = reward # not used anymore; reward is determined by env. status not cell
         self.revealed:bool = False
         self.visited:bool = False
 
@@ -25,6 +25,9 @@ class Cell(ABC):
 
     def setCoords(self, row:int, col:int) -> None:
         self.row, self.col = row, col
+
+    def getCoords(self) -> tuple[int, int]:
+        return (self.row, self.col)
 
     @abstractmethod
     def getTrueVal(self) -> int:

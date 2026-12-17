@@ -121,7 +121,7 @@ class TestBoard(unittest.TestCase):
 
     def test_longestCascade(self):
 
-        cascade: list[SafeCell] = self.fixedBoard.getLongestCascade()
+        cascade: list[SafeCell] = self.fixedBoard.revealLongestCascade()
         cells: list[Cell] = []
 
         cells.extend([self.fixedBoard.theBoard[row][col] for row in range(0,2) for col in range(4,8)])
@@ -133,6 +133,8 @@ class TestBoard(unittest.TestCase):
 
         self.assertEqual(len(cascade), 24)
         self.assertEqual(set(cells), set(cascade))
+        for cell in cascade:
+            self.assertTrue(cell.revealed)
 
 
     """
@@ -142,11 +144,12 @@ class TestBoard(unittest.TestCase):
 
         safe:int = self.fixedBoard.remainingSafeCells
 
-        reward:int = self.fixedBoard.reveal(0,4)
+        reward:float = self.fixedBoard.reveal(0,4)
         self.assertFalse(self.fixedBoard.isFinished())
         self.assertEqual(self.fixedBoard.remainingSafeCells, safe-24)
 
-        self.assertEqual(reward, 24)
+        self.assertEqual(reward, 23.5) # inital was a guess
+
 
     def test_revealOne(self):
         """
@@ -155,7 +158,7 @@ class TestBoard(unittest.TestCase):
         theCell:Cell = self.fixedBoard.theBoard[0][0]
         remainingSafe:int = self.fixedBoard.remainingSafeCells
 
-        reward:int = self.fixedBoard.reveal(0,0)
+        reward:float = self.fixedBoard.reveal(0,0)
 
         for cell in np.array(self.fixedBoard.theBoard).flatten():
             if cell != theCell:
@@ -163,28 +166,32 @@ class TestBoard(unittest.TestCase):
 
         self.assertFalse(self.fixedBoard.isFinished())
         self.assertTrue(self.fixedBoard.theBoard[0][0].revealed)
-        self.assertEqual(theCell.reward, 1)
-        self.assertEqual(reward, 1)
+        self.assertEqual(reward, 0.5)
         self.assertEqual(self.fixedBoard.remainingSafeCells, remainingSafe-1)
 
 
     def test_reveal_win(self):
-
-        totalReward:int = 0
+        """
+        - can't test total reward here because we don't know which ones were guesses
+        """
+        totalReward:float = 0
 
         for cell in self.fixedBoard.safeCellsArray:
             if not cell.revealed:
-                reward:int = self.fixedBoard.reveal(cell.row, cell.col)
+                reward:float = self.fixedBoard.reveal(cell.row, cell.col)
                 totalReward += reward
 
         self.assertTrue(self.fixedBoard.isFinished())
         self.assertTrue(self.fixedBoard.isWon())
-        self.assertEqual(totalReward, len(self.fixedBoard.safeCellsArray))
+        self.assertEqual(self.fixedBoard.remainingSafeCells, 0)
+
 
     def test_revealLost(self):
-        self.fixedBoard.reveal(1,13)
 
+        reward:float = self.fixedBoard.reveal(1,13)
         self.assertTrue(self.fixedBoard.isLost())
+        self.assertEqual(reward, -(self.fixedBoard.rows * self.fixedBoard.cols))
+        self.assertEqual(self.fixedBoard.remainingSafeCells, len(self.fixedBoard.safeCellsArray))
 
 
     """
@@ -207,22 +214,64 @@ class TestBoard(unittest.TestCase):
 
     def test_revealRevealedSafe(self):
 
-        reward:int = self.fixedBoard.reveal(0,0)
-        self.assertEqual(reward, 1)
+        reward:float = self.fixedBoard.reveal(0,0)
+        self.assertEqual(reward, 0.5) # guess + 1 for reveal
 
         # reveal again
-        reward:int = self.fixedBoard.reveal(0,0)
-        self.assertEqual(reward, -1)
+        reward:float = self.fixedBoard.reveal(0,0)
+        self.assertEqual(reward, -0.5)
 
     def test_revealRevealedBomb(self):
 
-        reward:int = self.fixedBoard.reveal(0,1)
-        self.assertEqual(reward, -100)
+        reward:float = self.fixedBoard.reveal(0,1)
+        self.assertEqual(reward, -(self.fixedBoard.rows * self.fixedBoard.cols))
 
         # reveal again
-        reward:int = self.fixedBoard.reveal(0,1)
-        self.assertEqual(reward, -1)
+        reward:float = self.fixedBoard.reveal(0,1)
+        self.assertEqual(reward, -0.5)
 
+    def test_revealGuess(self):
+        reward:float = self.fixedBoard.reveal(2,3)
+        self.assertEqual(reward, 0.5)
+
+    def test_revealNonGuess(self):
+        reward:float = self.fixedBoard.reveal(2,3)
+        self.assertEqual(reward, 0.5)
+
+        reward:float = self.fixedBoard.reveal(3,3)
+        self.assertEqual(reward, 1.0)
+
+    def test_rewardsWin(self):
+        smallSpec = [
+            ["B", ".", ".", "."],
+            [".", ".", ".", "."],
+            [".", ".", ".", "B"],
+            [".", ".", ".", "."],
+        ]
+
+        board:MinesweeperBoard = MinesweeperBoard()
+        board.makeGridFromSpecification(smallSpec)
+        board.prettyPrintBoard(True)
+
+        board.revealLongestCascade()
+
+        theReward:float = 0.0
+
+        theReward += board.reveal(1,0)
+        theReward += board.reveal(1,1)
+        theReward += board.reveal(0,1)
+        theReward += board.reveal(0,2)
+        theReward += board.reveal(1,2)
+        theReward += board.reveal(2,2)
+        theReward += board.reveal(3,2)
+        #theReward += board.reveal(0,3) already revealed in cascade
+        theReward += board.reveal(1,3)
+
+        self.assertEqual(theReward, 9)
+        theReward += board.reveal(3,3)
+
+        # none are guesses
+        self.assertEqual(theReward, 10 + 16)
 
 
     

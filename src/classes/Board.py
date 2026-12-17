@@ -16,6 +16,7 @@ class MinesweeperBoard:
         self.cols:int
         self.bombs:int
         self.seed:int | None
+        self.spec:list[list[str]] | None
 
         # the board objects, all arrays hold Cells
         self.bombArray:list[BombCell]
@@ -42,7 +43,7 @@ class MinesweeperBoard:
         grid2D:np.ndarray = flatGrid.reshape(rows, cols)
 
         self._assignCellCoordinates(grid2D)
-        self._assignProperties(rows, cols, seed, bombArray, safeCellsArray, grid2D)
+        self._assignProperties(rows, cols, seed, bombArray, safeCellsArray, grid2D, spec=None)
         self._assignNumbersToCells()
 
     def makeGridFromSpecification(self, spec:list[list[str]]) -> None:
@@ -66,7 +67,7 @@ class MinesweeperBoard:
 
         
         self._assignCellCoordinates(grid2D)
-        self._assignProperties(grid2D.shape[0], grid2D.shape[1], None, np.array(bombArray), np.array(safeCellsArray), grid2D)
+        self._assignProperties(grid2D.shape[0], grid2D.shape[1], None, np.array(bombArray), np.array(safeCellsArray), grid2D, spec=spec)
         self._assignNumbersToCells()
 
     def _calcAdjacentBombs(self, cell:SafeCell) -> None:
@@ -87,7 +88,7 @@ class MinesweeperBoard:
         for cell in self.safeCellsArray:
             self._calcAdjacentBombs(cell)
 
-    def _assignProperties(self, rows:int, cols:int, seed:int | None, bombArray: np.ndarray, safeCells:np.ndarray, theBoard:np.ndarray) -> None:
+    def _assignProperties(self, rows:int, cols:int, seed:int | None, bombArray: np.ndarray, safeCells:np.ndarray, theBoard:np.ndarray, spec:list[list[str]] | None) -> None:
 
         # set all properties
         self.rows = rows
@@ -99,6 +100,7 @@ class MinesweeperBoard:
         self.theBoard = theBoard.tolist()
         self.remainingSafeCells = len(self.safeCellsArray)
         self.bombs = len(self.bombArray)
+        self.spec = spec
     
     def _assignCellCoordinates(self, grid2D: np.ndarray) -> None:
 
@@ -159,8 +161,7 @@ class MinesweeperBoard:
 
         return [[cell.getCurrentVal() for cell in row] for row in self.theBoard]
 
-    def getTrueBoard(self) -> list[list[str]]:
-        raise NotImplementedError
+    def getTrueBoard(self) -> list[list[int]]:
         """
         - Returns board with true values
         - used for testing; make sure board is being generated properly
@@ -177,9 +178,10 @@ class MinesweeperBoard:
                 print(f"{val:>3}", end=" ")
             print()
 
-    def getLongestCascade(self) -> list[SafeCell]:
+    def revealLongestCascade(self) -> list[SafeCell]:
         """
         - finds a longest cascade, doesn't break ties
+        - reveals all cells, no rewards given
         - used for first turn so as to reduce initial guessing
         - if no cascade exists, i.e. no 0 cells, list is empty
         """
@@ -191,6 +193,9 @@ class MinesweeperBoard:
                 cells: list[SafeCell] = self._cascade(cell, reveal=False)
                 if len(cells) > len(longestCascade):
                     longestCascade = cells
+
+        for cell in longestCascade:
+            cell.revealCell()
 
         return longestCascade
 
@@ -227,39 +232,60 @@ class MinesweeperBoard:
 
 # setters
 
-    def reveal(self, row:int, col:int) -> int:
+    def reveal(self, row:int, col:int) -> float:
         """
         - if cell is already revealed, return -1 as a punishment 
         - handles non-cascades separately from cascades
         - takes a coordinate and reveals the cell
         - decrements remaining cells
         - returns reward for clearing cell, hitting mine, or total if cascade
+        - notes from paper
+            - reward for winning = rows x cols
+            - reward for losing is -rows x cols
+            - uncovering a hidden non-mine is +1
+            - if an uncovered cell is a non-mine, but a guess, reward is -0.5
+            - attempting to uncover an already revealed cell is -0.5
         """
 
         theCell:Cell = self.theBoard[row][col]
 
+        # already revealed, always return -0.5
         if theCell.revealed:
-            return -1
+            return -0.5
 
+        # loss
         if isinstance(theCell, BombCell):
             theCell.revealCell()
-            self.remainingSafeCells -= 1
-            return theCell.reward
+            return -(self.rows * self.cols)
 
         assert(isinstance(theCell, SafeCell))
 
+        theReward:float = 0.0
+
+        # determine if guess first
+        mask:list[bool] = [cell.revealed for cell in self.getNeighborCells(theCell)]
+        isGuess:bool = not any(mask) # if none are revealed
+        if isGuess:
+            theReward -= 0.5
+
+        # not a cascade
         if theCell.adjacentBombs > 0:
             theCell.revealCell()
             self.remainingSafeCells -= 1
-            return theCell.reward
+            theReward += 1
 
         # cascade
-        cascade:list[SafeCell] = self._cascade(theCell, reveal=True)
-        self.remainingSafeCells -= len(cascade)            
-        thisReward = sum([cell.reward for cell in cascade])
+        else:
+            cascade:list[SafeCell] = self._cascade(theCell, reveal=True)
+            self.remainingSafeCells -= len(cascade)            
+            theReward += sum([cell.reward for cell in cascade])
+
+        # add an additional reward if won
+        if self.isWon():
+            theReward += self.rows * self.cols
             
 
-        return thisReward
+        return theReward
 
     def _cascade(self, cell:Cell, reveal:bool) -> list[SafeCell]:
         """
@@ -313,3 +339,8 @@ class MinesweeperBoard:
 
         return thisCascade
 
+    def reset(self):
+        if self.spec is None:
+            self.makeGridRandom(self.rows, self.cols, self.bombs, self.seed)
+        else:
+            self.makeGridFromSpecification(self.spec)

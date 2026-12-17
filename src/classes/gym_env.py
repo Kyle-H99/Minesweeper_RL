@@ -27,7 +27,7 @@ class Env(gymAI.Env):
             dtype=np.float32,
         )
 
-    def step(self, action: int) -> tuple[np.ndarray, int, bool, bool, dict[str, Any]]:
+    def step(self, action: int) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
         """
         - finished is true if board is successfully cleared or mine hit
         """
@@ -36,7 +36,7 @@ class Env(gymAI.Env):
         toReveal:tuple[int, int] = divmod(action, self.board.cols)
 
         # take action and get reward
-        reward:int = self.board.reveal(*toReveal)
+        reward:float = self.board.reveal(*toReveal)
 
         # get encoding
         encoding:np.ndarray = self.board.getEncoding()
@@ -57,11 +57,14 @@ class Env(gymAI.Env):
         - called at the start of each episode
         - if seed, creates a new board and shuffles according to that seed
         - if seed is None, creates a new random board layout
+        - reveals longest cascade, to reduce initial guessing.
         """
         super().reset(seed=seed)
 
         # create new board
-        self.board.makeGridRandom(self.board.rows, self.board.cols, self.board.bombs, seed=seed)
+        self.board.seed = seed
+        self.board.reset()
+        self.board.revealLongestCascade()
 
         return self.board.getEncoding(), {}
 
