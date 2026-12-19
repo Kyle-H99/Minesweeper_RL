@@ -20,10 +20,11 @@ class TestBoard(unittest.TestCase):
         self.fixedBoard.makeGridFromSpecification(spec)
 
 
-    def test_makeRand(self):
+    def test_makeRandSeed(self):
         
         self.randBoard:MinesweeperBoard = MinesweeperBoard()
         self.randBoard.makeGridRandom(rows=10, cols=15, bombs=20, seed=1234)
+        self.assertEqual(self.randBoard.seed, 1234)
 
         print(self.randBoard.cols)
 
@@ -40,7 +41,7 @@ class TestBoard(unittest.TestCase):
     def test_show(self):
         self.fixedBoard.prettyPrintBoard(trueVals=True)
 
-    def test_init(self):
+    def test_initFixed(self):
 
         self.assertEqual(self.fixedBoard.getBoardDimensions(), (10, 15))
         self.assertEqual(len(self.fixedBoard.bombArray), 20)
@@ -57,6 +58,7 @@ class TestBoard(unittest.TestCase):
         # test for dupes
         self.assertEqual(len(set(self.fixedBoard.safeCellsArray)), (10*15)-20)
         self.assertEqual(len(set(self.fixedBoard.bombArray)), 20)
+        self.assertTrue(self.fixedBoard.seed is None)
 
 
     def test_getNeighbors_0_0(self):
@@ -311,6 +313,72 @@ class TestBoard(unittest.TestCase):
 
         # none are guesses
         self.assertEqual(theReward, 10 + 16)
+
+    def test_resetFixed(self):
+
+        board1:np.ndarray = np.array(self.fixedBoard.getTrueBoard())
+        for cell in self.fixedBoard.safeCellsArray:
+            if not cell.revealed:
+                cell.revealCell()
+        encoding1:np.ndarray = self.fixedBoard.getEncoding()
+
+        self.fixedBoard.reset()
+
+        board2:np.ndarray = np.array(self.fixedBoard.getTrueBoard())
+        for cell in self.fixedBoard.safeCellsArray:
+            if not cell.revealed:
+                cell.revealCell()
+        encoding2:np.ndarray = self.fixedBoard.getEncoding()
+
+        self.assertTrue(np.array_equal(board1, board2))
+        self.assertTrue(np.array_equal(encoding1, encoding2))
+
+    def test_resetRandSeed(self):
+
+        randBoard:MinesweeperBoard = MinesweeperBoard()
+        randBoard.makeGridRandom(rows=10, cols=15, bombs=20, seed=1234)
+        for cell in self.fixedBoard.safeCellsArray:
+            if not cell.revealed:
+                cell.revealCell()
+        encoding1:np.ndarray = randBoard.getEncoding()
+
+        board1:np.ndarray = np.array(randBoard.getTrueBoard())
+
+        randBoard.reset()
+
+        board2:np.ndarray = np.array(randBoard.getTrueBoard())
+        for cell in self.fixedBoard.safeCellsArray:
+            if not cell.revealed:
+                cell.revealCell()    
+        encoding2:np.ndarray = randBoard.getEncoding()
+
+        self.assertTrue(np.array_equal(board1, board2))
+        self.assertTrue(np.array_equal(encoding1, encoding2))
+
+    def test_resetRandNoSeed(self):
+
+        randBoard:MinesweeperBoard = MinesweeperBoard()
+        randBoard.makeGridRandom(rows=10, cols=15, bombs=20, seed=None)
+
+        for cell in randBoard.safeCellsArray:
+            if not cell.revealed:
+                cell.revealCell()        
+        encoding1:np.ndarray = randBoard.getEncoding()
+
+        board1:np.ndarray = np.array(randBoard.getTrueBoard())
+
+        randBoard.reset()
+
+        board2:np.ndarray = np.array(randBoard.getTrueBoard())
+
+        for cell in randBoard.safeCellsArray:
+            if not cell.revealed:
+                cell.revealCell()        
+        encoding2:np.ndarray = randBoard.getEncoding()
+
+        self.assertFalse(np.array_equal(board1, board2))
+        self.assertFalse(np.array_equal(encoding1, encoding2))
+
 
 
     

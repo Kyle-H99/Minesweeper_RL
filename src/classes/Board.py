@@ -65,10 +65,12 @@ class MinesweeperBoard:
                     safeCellsArray.append(cell)
                     grid2D[row][col] = cell
 
-        
+
         self._assignCellCoordinates(grid2D)
         self._assignProperties(grid2D.shape[0], grid2D.shape[1], None, np.array(bombArray), np.array(safeCellsArray), grid2D, spec=spec)
         self._assignNumbersToCells()
+        assert(self.seed is None)
+        
 
     def _calcAdjacentBombs(self, cell:SafeCell) -> None:
         """

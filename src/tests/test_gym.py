@@ -17,10 +17,10 @@ class TestGym(unittest.TestCase):
         self.env:Env = Env(self.fixedBoard)
 
     def test_resetFromSpec(self):
-        self.fixedBoard.prettyPrintBoard(True)
-        encoding:np.ndarray = self.env.reset()[0]
 
-        self.fixedBoard.prettyPrintBoard(True)
+        board1:np.ndarray = np.array(self.env.board.getTrueBoard())
+        encoding:np.ndarray = self.env.reset()[0]
+        board2:np.ndarray = np.array(self.env.board.getTrueBoard())
 
         compare:np.ndarray = np.array([
             [0,0,0,0],
@@ -31,9 +31,9 @@ class TestGym(unittest.TestCase):
 
         self.assertTrue(np.array_equal(encoding[0], compare))
         self.assertTrue(np.array_equal(encoding[9], 1-compare))
+        self.assertTrue(np.array_equal(board1, board2))
 
-
-    def test_resetFromSeed(self):
+    def test_resetFromSeedGiven(self):
         """
         - resetting with seed shouldn't change board
         - resetting without generates new random board
@@ -43,20 +43,27 @@ class TestGym(unittest.TestCase):
         randoBoard.makeGridRandom(5, 5, 5, 87654)
         env:Env = Env(randoBoard)
 
-        compare:np.ndarray = np.array(randoBoard.getTrueBoard())
+        compare1:np.ndarray = np.array(randoBoard.getTrueBoard())
 
-        env.reset(seed=87654)
+        env.reset(seed=env.board.seed)
 
         compare2:np.ndarray = np.array(env.board.getTrueBoard())
 
-        self.assertTrue(np.array_equal(compare2, compare))
+        self.assertTrue(np.array_equal(compare2, compare1))
+
+    def test_resetFromSeedNone(self):
+
+        randoBoard:MinesweeperBoard = MinesweeperBoard()
+        randoBoard.makeGridRandom(5, 5, 5, seed=None)
+        env:Env = Env(randoBoard)
+
+        compare1:np.ndarray = np.array(randoBoard.getTrueBoard())
 
         env.reset()
-        compare2 = np.array(env.board.getTrueBoard())
 
-        # if this fails, that's just crazy luck. generates random board with no seed
-        self.assertFalse(np.array_equal(compare2, compare))
+        compare2:np.ndarray = np.array(env.board.getTrueBoard())
 
+        self.assertFalse(np.array_equal(compare2, compare1))
 
     def test_resetSingle(self):
 
@@ -68,6 +75,7 @@ class TestGym(unittest.TestCase):
 
         theBoard:MinesweeperBoard = MinesweeperBoard()
         theBoard.makeGridFromSpecification(spec)
+        board1:np.ndarray = np.array(theBoard.getTrueBoard())
         env:Env = Env(theBoard)
 
         encoding:np.ndarray = env.reset()[0]
@@ -77,9 +85,13 @@ class TestGym(unittest.TestCase):
             [1, 1, 1],
             [0, 1, 1]
         ])
+        board2:np.ndarray = np.array(theBoard.getTrueBoard())
 
         self.assertTrue(np.array_equal(encoding[9], compare))
         self.assertTrue(np.array_equal(encoding[0], 1-compare))
+        self.assertTrue(np.array_equal(board1, board2))
+
+
 
 
 if __name__ == "__main__":
