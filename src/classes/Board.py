@@ -129,6 +129,8 @@ class MinesweeperBoard:
     def isLost(self) -> bool:
         return any(cell.revealed for cell in self.bombArray)
 
+    def getCell(self, coords:tuple[int,int]) -> Cell:
+        return self.theBoard[coords[0]][coords[1]]
         
     def getNeighborCells(self, cell:Cell) -> list[Cell]:
         """
@@ -154,7 +156,7 @@ class MinesweeperBoard:
 
         return neighbors
 
-    def getCurrentBoard(self, trueVals:bool) -> list[list[int]]:
+    def getCurrentBoard(self) -> list[list[int]]:
         """
         - returns the 2d representation of the board
         - called by encode()
@@ -219,7 +221,7 @@ class MinesweeperBoard:
         eye = np.moveaxis(eye, -1, 0)
         """
 
-        board: np.ndarray = np.array(self.getCurrentBoard(trueVals=False))
+        board: np.ndarray = np.array(self.getCurrentBoard())
 
         # fill in one-hot encodings
         encoding:np.ndarray = np.zeros((10, self.rows, self.cols), dtype=np.float32)
@@ -231,7 +233,15 @@ class MinesweeperBoard:
     def getBoardDimensions(self) -> tuple[int, int]:
         return (self.rows, self.cols)
 
+    def isGuess(self, coords:tuple[int,int]) -> bool:
+        """
+        - if this cell is revealed, returns true if all neighbors are hidden
+        """
+        cell:Cell = self.getCell(coords)
+        mask:list[bool] = [cell.revealed for cell in self.getNeighborCells(cell)]
+        isGuess:bool = not any(mask) # if none are revealed
 
+        return isGuess
 
 # setters
 
@@ -266,9 +276,7 @@ class MinesweeperBoard:
         theReward:float = 0.0
 
         # determine if guess first
-        mask:list[bool] = [cell.revealed for cell in self.getNeighborCells(theCell)]
-        isGuess:bool = not any(mask) # if none are revealed
-        if isGuess:
+        if self.isGuess((row, col)):
             theReward -= 0.5
 
         # not a cascade

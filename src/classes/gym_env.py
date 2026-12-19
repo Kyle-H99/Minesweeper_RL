@@ -35,6 +35,9 @@ class Env(gymAI.Env):
         # convert action to a coordinate
         toReveal:tuple[int, int] = divmod(action, self.board.cols)
 
+        alreadyRevealed:bool = self.board.getCell(toReveal).revealed
+        isGuess:bool = self.board.isGuess(toReveal)
+
         # take action and get reward
         reward:float = self.board.reveal(*toReveal)
 
@@ -47,7 +50,9 @@ class Env(gymAI.Env):
 
         # update info dict
         info:dict[str, bool] = {
-            "won" : self.board.isWon()
+            "won" : self.board.isWon(),
+            "choseRevealed" : alreadyRevealed,
+            "isguess" : isGuess
         }
 
         return encoding, reward, terminated, truncated, info
