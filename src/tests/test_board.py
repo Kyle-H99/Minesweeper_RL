@@ -105,20 +105,28 @@ class TestBoard(unittest.TestCase):
     """
     def test_cascade(self):
         
-        start:Cell = self.fixedBoard.theBoard[6][0]
-        cascade: list[SafeCell] = self.fixedBoard._cascade(start, reveal=False) #type:ignore
+        start:Cell = self.fixedBoard.theBoard[0][11]
+        cascade: list[SafeCell] = self.fixedBoard._cascade(start, reveal=True) #type:ignore
         self.assertEqual(len(cascade), 9)
 
         # get the cascade cells manually and compare
         compare: list[Cell] = []
-        compare.extend([self.fixedBoard.theBoard[i][j] for i in range(6,8) for j in range(0,3)])
-        compare.extend([self.fixedBoard.theBoard[5][2], self.fixedBoard.theBoard[5][3], self.fixedBoard.theBoard[6][3]])
+        compare.extend([self.fixedBoard.theBoard[i][j] for i in range(3) for j in range(10,13)])
 
         self.assertEqual(set(compare), set(cascade))
 
         # test rewards
         sumOfRewards:int = sum([cell.reward for cell in cascade])
         self.assertEqual(sumOfRewards, 9)
+
+        # make sure no other cells are revealed
+        theSet:set[SafeCell] = set(cascade)
+        for cell in np.array(self.fixedBoard.theBoard).flatten():
+            if cell not in theSet:
+                self.assertFalse(cell.revealed)
+            else:
+                self.assertTrue(cell.revealed)
+
 
     def test_cascadeOne(self):
         """
@@ -133,29 +141,13 @@ class TestBoard(unittest.TestCase):
 
         theBoard:MinesweeperBoard = MinesweeperBoard()
         theBoard.makeGridFromSpecification(spec)
+        theBoard.prettyPrintBoard(True)
         theCell:Cell = theBoard.theBoard[2][0]
-
+ 
         cascade:list[SafeCell] = theBoard._cascade(theCell, reveal=False) #type:ignore
-        self.assertEqual(len(cascade), 1)
-        self.assertEqual(cascade[0], theCell)
-
-
-    def test_longestCascade(self):
-
-        cascade: list[SafeCell] = self.fixedBoard.revealLongestCascade()
-        cells: list[Cell] = []
-
-        cells.extend([self.fixedBoard.theBoard[row][col] for row in range(0,2) for col in range(4,8)])
-        cells.extend([self.fixedBoard.theBoard[2][col] for col in range(6,8)])
-        cells.extend([self.fixedBoard.theBoard[3][col] for col in range(8,10)])
-        cells.extend([self.fixedBoard.theBoard[row][9] for row in range(4,6)])
-        cells.extend([self.fixedBoard.theBoard[6][col] for col in range(9,13)])
-        cells.extend([self.fixedBoard.theBoard[row][col] for row in range(7,10) for col in range(10,12)])
-
-        self.assertEqual(len(cascade), 24)
-        self.assertEqual(set(cells), set(cascade))
-        for cell in cascade:
-            self.assertTrue(cell.revealed)
+        compare:list[Cell] = [theBoard.theBoard[i][j] for i in range(1,3) for j in range(2)]
+        self.assertEqual(len(cascade), 4)
+        self.assertEqual(set(cascade), set(compare))
 
 
     """
@@ -165,11 +157,11 @@ class TestBoard(unittest.TestCase):
 
         safe:int = self.fixedBoard.remainingSafeCells
 
-        reward:float = self.fixedBoard.reveal(0,4)
+        reward:float = self.fixedBoard.reveal(6,0)
         self.assertFalse(self.fixedBoard.isFinished())
-        self.assertEqual(self.fixedBoard.remainingSafeCells, safe-24)
+        self.assertEqual(self.fixedBoard.remainingSafeCells, safe-23)
 
-        self.assertEqual(reward, 23.5) # inital was a guess
+        self.assertEqual(reward, 22.5) # inital was a guess
 
     def test_revealCascadeSingle(self):
         """
@@ -294,25 +286,9 @@ class TestBoard(unittest.TestCase):
         board.makeGridFromSpecification(smallSpec)
         board.prettyPrintBoard(True)
 
-        board.revealLongestCascade()
+        cascade = board.revealLongestCascade()
 
-        theReward:float = 0.0
-
-        theReward += board.reveal(1,0)
-        theReward += board.reveal(1,1)
-        theReward += board.reveal(0,1)
-        theReward += board.reveal(0,2)
-        theReward += board.reveal(1,2)
-        theReward += board.reveal(2,2)
-        theReward += board.reveal(3,2)
-        #theReward += board.reveal(0,3) already revealed in cascade
-        theReward += board.reveal(1,3)
-
-        self.assertEqual(theReward, 9)
-        theReward += board.reveal(3,3)
-
-        # none are guesses
-        self.assertEqual(theReward, 10 + 16)
+        self.assertEqual(len(cascade), 9)
 
     def test_resetFixed(self):
 

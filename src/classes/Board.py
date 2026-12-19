@@ -307,7 +307,7 @@ class MinesweeperBoard:
 
     def _cascadeHelper(self, cell:Cell, reveal:bool) -> list[SafeCell]:
         """
-        - purpose is to reveal all cells part of a cascade with adj bombs == 0
+        - purpose is to reveal all cells part of a cascade with adj bombs == 0 as well as the adjacent cells that are safe
 
         base cases
             - bombs always return []
@@ -323,20 +323,23 @@ class MinesweeperBoard:
         
         assert(isinstance(cell, SafeCell))
 
-        if cell.visited or cell.adjacentBombs > 0: # this branch is done. no more upstream cells to collect
+        if cell.visited or cell.revealed: # this branch is done. no more upstream cells to collect
             return []
+
+        # mark visited and reveal
+        cell.visited = True
+        if reveal:
+            cell.revealCell()
 
         # now we know this cell is part of a cascade
         # get all cells upstream in the cascade
         # then add this cell to the cascade and return
         thisCascade: list[SafeCell] = []
-        cell.visited = True
 
-        for neighbor in self.getNeighborCells(cell):
-            thisCascade.extend(self._cascadeHelper(neighbor, reveal))
+        if cell.adjacentBombs == 0: # recurse on 0 cells
+            for neighbor in self.getNeighborCells(cell):
+                thisCascade.extend(self._cascadeHelper(neighbor, reveal))
 
-        if reveal:
-            cell.revealCell()
 
         thisCascade.append(cell)
 

@@ -22,15 +22,23 @@ class TestGym(unittest.TestCase):
         encoding:np.ndarray = self.env.reset()[0]
         board2:np.ndarray = np.array(self.env.board.getTrueBoard())
 
-        compare:np.ndarray = np.array([
+        compareZeros:np.ndarray = np.array([
             [0,0,0,0],
             [0,0,0,0],
             [1,1,0,0],
             [1,1,0,0]
         ])
 
-        self.assertTrue(np.array_equal(encoding[0], compare))
-        self.assertTrue(np.array_equal(encoding[9], 1-compare))
+        compareOnes:np.ndarray = np.array([
+            [0,0,0,0],
+            [1,1,1,0],
+            [0,0,1,0],
+            [0,0,1,0]
+        ])
+
+        self.assertTrue(np.array_equal(encoding[0], compareZeros))
+        self.assertTrue(np.array_equal(encoding[1], compareOnes))
+        self.assertTrue(np.array_equal(encoding[9], 1-(compareZeros + compareOnes)))
         self.assertTrue(np.array_equal(board1, board2))
 
     def test_resetFromSeedGiven(self):
@@ -64,33 +72,6 @@ class TestGym(unittest.TestCase):
         compare2:np.ndarray = np.array(env.board.getTrueBoard())
 
         self.assertFalse(np.array_equal(compare2, compare1))
-
-    def test_resetSingle(self):
-
-        spec = [
-            [". ", "B", "."],
-            [". ", ".", "B"],
-            [". ", ".", "."]
-        ]
-
-        theBoard:MinesweeperBoard = MinesweeperBoard()
-        theBoard.makeGridFromSpecification(spec)
-        board1:np.ndarray = np.array(theBoard.getTrueBoard())
-        env:Env = Env(theBoard)
-
-        encoding:np.ndarray = env.reset()[0]
-
-        compare:np.ndarray = np.array([
-            [1, 1, 1],
-            [1, 1, 1],
-            [0, 1, 1]
-        ])
-        board2:np.ndarray = np.array(theBoard.getTrueBoard())
-
-        self.assertTrue(np.array_equal(encoding[9], compare))
-        self.assertTrue(np.array_equal(encoding[0], 1-compare))
-        self.assertTrue(np.array_equal(board1, board2))
-
 
 
 

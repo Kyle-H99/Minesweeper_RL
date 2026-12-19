@@ -150,15 +150,23 @@ class TestEncoding(unittest.TestCase):
 
         encoding:np.ndarray = board.getEncoding()
 
-        compare:np.ndarray = np.array([
+        compareZeros:np.ndarray = np.array([
             [0,0,0,0],
             [0,0,0,0],
             [1,1,0,0],
             [1,1,0,0]
         ])
 
-        self.assertTrue(np.array_equal(encoding[0], compare))
-        self.assertTrue(np.array_equal(encoding[9], 1-compare))
+        compareOnes:np.ndarray = np.array([
+            [0,0,0,0],
+            [1,1,1,0],
+            [0,0,1,0],
+            [0,0,1,0]
+        ])
+
+        self.assertTrue(np.array_equal(encoding[0], compareZeros))
+        self.assertTrue(np.array_equal(encoding[1], compareOnes))
+        self.assertTrue(np.array_equal(encoding[9], 1-(compareZeros + compareOnes)))
 
 
 if __name__ == "__main__":
