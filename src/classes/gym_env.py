@@ -27,6 +27,10 @@ class Env(gymAI.Env):
             dtype=np.float32,
         )
 
+        # tracking
+        self.num_revealed:int = 0
+        self.num_guesses:int = 0
+
     def step(self, action: int) -> tuple[np.ndarray, float, bool, bool, dict[str, Any]]:
         """
         - finished is true if board is successfully cleared or mine hit
@@ -48,11 +52,16 @@ class Env(gymAI.Env):
         truncated:bool = False
         terminated:bool = self.board.isFinished()
 
+        self.num_revealed += int(alreadyRevealed)
+        self.num_guesses += int(isGuess)
+
         # update info dict
-        info:dict[str, bool] = {
+        info:dict[str, Any] = {
             "won" : self.board.isWon(),
             "choseRevealed" : alreadyRevealed,
-            "isguess" : isGuess
+            "isguess" : isGuess,
+            "num_revealed": self.num_revealed,
+            "num_guesses": self.num_guesses
         }
 
         return encoding, reward, terminated, truncated, info
@@ -70,6 +79,8 @@ class Env(gymAI.Env):
         self.board.seed = seed
         self.board.reset()
         self.board.revealLongestCascade()
+        self.num_guesses = 0
+        self.num_revealed = 0
 
         return self.board.getEncoding(), {}
 
