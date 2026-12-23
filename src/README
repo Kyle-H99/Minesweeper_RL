@@ -1,0 +1,5 @@
+src folder contains all source code for the minesweeper board and tests. All training is done in the train.ipynb notebook. It is used to import all source code, train the agent, produce graphs of results, and run tests. This notebook was run in Colab, and mounts a google drive to it. Results and training checkpoints are saved to the mounted drive.
+
+To train the agent, follow instructions in the train.ipynb file. Sufficient space on google drive is required for training to save checkpoints and results. 
+
+Use colab's gpu for training. Speeds it up quite a bit.
